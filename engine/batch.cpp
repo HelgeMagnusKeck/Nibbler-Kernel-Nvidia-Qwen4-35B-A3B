@@ -476,11 +476,9 @@ bool Batch::read_piece(Running& r, bool alone, std::string* error) {
         }
         seg = std::min(seg, cap);
         const int len = seg - pos;
-        // on demand, the piece's pages: open_read made room for the whole read, but other slots' rounds may have taken
-        // pages in the meantime; the pool maps more (Core::kv_room), idle conversations make room when it cannot (the
-        // fixed pool is not checked here)
-        const int need = (seg + 255) / 256 - static_cast<int>(core_.slot_pages(s).size());
-        if (len > 0 && core_.kv_on_demand() && need > core_.kv_room(need) && !(cache_ && cache_->make_room(need))) {
+        // the piece's pages: open_read made room for the whole read, but other slots' reads and rounds may have taken
+        // pages in the meantime
+        if (len > 0 && !pages_free(pages_to(s, seg))) {
             complete(s, kDoneError, "the KV pool is full");
             return true;
         }
@@ -572,6 +570,15 @@ int Batch::join_rows(int s, int room) const {
     return std::clamp(n, 0, room);
 }
 
+// The KV pages slot s still lacks for its positions below `upto`.
+int Batch::pages_to(int s, int upto) const {
+    return std::max(0, (upto + 255) / 256 - static_cast<int>(core_.slot_pages(s).size()));
+}
+
+// Are `pages` KV pages free, once the pool has mapped more memory or idle conversations have gone? The core takes the
+// pages of a window or a chunk one slot at a time and cannot make room itself: ask for all of them together before.
+bool Batch::pages_free(int pages) { return pages <= core_.kv_room(pages) || (cache_ && cache_->make_room(pages)); }
+
 // After slot s's piece of a joint window or chunk: the snapshot at its point, progress, and its decode once the prompt
 // is read (read_piece's end). After a chunk (no rows kept back) also the end entry of exact repeats, as read_piece
 // takes it.
@@ -625,15 +632,18 @@ bool Batch::joint_window(bool* done, std::string* error) {
     const int s0 = reading_;
     if (!joinable(s0, cap)) return true;
     int part[kMaxWindowSlots][2];         // slot, rows
-    int n = 0, used = 0;
+    int n = 0, used = 0, pages = 0;
     // the reading slot as much as fits, the others only whole pieces (each then ends its read or reaches its point;
     // a cut rest would cost a window of its own later)
     auto add = [&](int s, bool whole) {
         const int k = join_rows(s, cap);
-        if (k > 0 && n < kMaxWindowSlots && (!whole || k <= cap - used))
-            part[n][0] = s, part[n][1] = std::min(k, cap - used), used += part[n][1], ++n;
+        if (k <= 0 || n >= kMaxWindowSlots || (whole && k > cap - used)) return;
+        const int rows = std::min(k, cap - used), need = pages_to(s, core_.position(s) + rows);
+        if (!pages_free(pages + need)) return;
+        part[n][0] = s, part[n][1] = rows, used += rows, pages += need, ++n;
     };
     add(s0, false);
+    if (n == 0) return true;   // no room even for its own piece: read_piece answers for it
     for (size_t k = 0; k < joined_.size() && used < cap; ++k)
         if (joinable(joined_[k], cap)) add(joined_[k], true);
     while (used < cap && n < kMaxWindowSlots) {
@@ -657,6 +667,8 @@ bool Batch::joint_window(bool* done, std::string* error) {
         joined_.push_back(c);   // a read longer than it looked waits there for its turn as reading_
         if (joinable(c, cap)) add(c, true);
     }
+    // a read opened after others were added may have taken pages (its copy of a shared one): the last ones wait then
+    while (n > 1 && !pages_free(pages)) --n, used -= part[n][1], pages -= pages_to(part[n][0], core_.position(part[n][0]) + part[n][1]);
     if (n < 2) return true;
     WindowIn in[kMaxWindowSlots];
     WindowOut out[kMaxWindowSlots];
@@ -726,17 +738,17 @@ bool Batch::joint_chunk(bool alone, bool* done, std::string* error) {
     const int k8_from = std::max(core_.prompt_k8_min(), cfg_.window_prompt_max + 1);
     const int least = k8 ? k8_from : 0, most = core_.joint_k8_rows() > 0 && !k8 ? k8_from - 1 : cap;
     int part[kMaxWindowSlots][2];   // slot, rows
-    int n = 0, used = 0, keys = 0, limit = 0;
-    // a member's KV pages (on demand: other slots' rounds may have taken pages since open_read made room) and its
-    // attention keys within the core's scratch; false: it stays out
+    int n = 0, used = 0, keys = 0, limit = 0, pages = 0;
+    // a member's KV pages beside the others' (open_read made room for each read alone, and other slots' rounds may have
+    // taken pages since) and its attention keys within the core's scratch; false: it stays out
     auto add = [&](int s) {
         const int k = piece(s);
         if (k <= 0 || n >= nmax || k > cap - used || (n > 0 && k > limit)) return false;
         const int end = core_.position(s) + k, kk = core_.joint_keys(end);
         if (keys + kk > core_.joint_key_cap()) return false;
-        const int need = (end + 255) / 256 - static_cast<int>(core_.slot_pages(s).size());
-        if (core_.kv_on_demand() && need > core_.kv_room(need) && !(cache_ && cache_->make_room(need))) return false;
-        part[n][0] = s, part[n][1] = k, used += k, keys += kk, ++n;
+        const int need = pages_to(s, end);
+        if (!pages_free(pages + need)) return false;
+        part[n][0] = s, part[n][1] = k, used += k, keys += kk, pages += need, ++n;
         if (n == 1) limit = std::max(kJointSpread * k, 256);
         return true;
     };
@@ -764,6 +776,8 @@ bool Batch::joint_chunk(bool alone, bool* done, std::string* error) {
         joined_.push_back(c);   // a read longer than it looked waits there for its turn as reading_
         if (chunk_joinable(c, k8)) add(c);
     }
+    while (n > 1 && !pages_free(pages))   // as in joint_window
+        --n, used -= part[n][1], pages -= pages_to(part[n][0], core_.position(part[n][0]) + part[n][1]);
     if (n < 2) return true;
     JointSeq seq[kMaxWindowSlots];
     for (int i = 0; i < n; ++i) {

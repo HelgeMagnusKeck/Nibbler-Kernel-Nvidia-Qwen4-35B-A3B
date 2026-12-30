@@ -42,6 +42,7 @@ GPU = {
     "wide-single": ["engine_wide_tests", "single"],
     "predict": ["engine_predict_tests"],
     "hostcache": ["engine_hostcache_tests", "identity"],
+    "kvroom": ["engine_kvroom_tests"],
     "spec-block": ["spec_tests", "block"],
     "vision-tower": ["vision_tower"],
     "pictures": ["pictures_identity"],

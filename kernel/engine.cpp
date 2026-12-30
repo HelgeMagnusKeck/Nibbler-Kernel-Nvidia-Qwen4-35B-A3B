@@ -129,7 +129,8 @@ public:
         }
         s.cache_salt = r.cache_salt;
         s.cache_prompt = r.cache;
-        s.prediction = p.prediction, s.unnumbered = p.unnumbered, s.views = p.views;
+        s.prediction = p.prediction.empty() ? r.prediction : p.prediction;
+        s.unnumbered = p.unnumbered, s.views = p.views;
         s.call_names = p.names;
         s.call_names_now = p.names && s.ids.size() >= p.opening.size() &&
                            std::ranges::equal(p.opening, s.ids.last(p.opening.size()));

@@ -185,6 +185,8 @@ private:
     bool k8_read(int s) const;
     bool chunk_joinable(int s, bool k8) const;
     int join_rows(int s, int room) const;
+    int pages_to(int s, int upto) const;
+    bool pages_free(int pages);
     bool piece_read(int s, bool chunk, std::string* error);
     bool decode_round(std::string* error);
     int next_read();

@@ -117,6 +117,11 @@ target_compile_definitions(qwen4_engine_diskcache_tests PRIVATE FP4_REPO_DIR="${
 add_executable(qwen4_engine_kvvmm_tests kvvmm_tests.cpp ../forward/common.h)
 target_link_libraries(qwen4_engine_kvvmm_tests PRIVATE qwen4_engine nib_json qwen4_text)
 target_compile_definitions(qwen4_engine_kvvmm_tests PRIVATE FP4_REPO_DIR="${QWEN4_DIR}")
+# engine_kvroom_tests: prompts that arrive together while the pool is full - the reads that share a window or a chunk make
+# room for all their pages; without room only a request ends, never the batch. Loads the model twice.
+add_executable(qwen4_engine_kvroom_tests kvroom_tests.cpp ../forward/common.h)
+target_link_libraries(qwen4_engine_kvroom_tests PRIVATE qwen4_engine nib_json qwen4_text)
+target_compile_definitions(qwen4_engine_kvroom_tests PRIVATE FP4_REPO_DIR="${QWEN4_DIR}")
 # engine_repeat_tests: exact repeats - on a Core in the server's form, a prompt sent again resumes from the entry its
 # first read left at its end (P - 1 tokens cached) with that read's tokens and state, greedy and sampled with a seed,
 # and the no-cache read's; with such entries off it reads the rest again. Prints the time to the first token of a
