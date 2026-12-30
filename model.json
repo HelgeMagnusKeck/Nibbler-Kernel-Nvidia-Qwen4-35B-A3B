@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "kernel": "qwen4",
+  "title": "Qwen4-35B-A3B",
+  "about": "A model for conversation, code and tools that reads pictures and videos and holds up to a million tokens. NVIDIA's 4-bit version.",
+  "license": {"name": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0"},
+  "gpus": ["nvidia:12.1"],
+  "platforms": ["win-arm64", "linux-arm64"],
+  "memory": {"gpu_gib": 28, "ram_gib": 28},
+  "options": {
+    "context": 196608
+  },
+  "parts": [
+    {
+      "name": "model",
+      "title": "The model",
+      "about": "NVIDIA's checkpoint in NVFP4.",
+      "folder": "qwen4-nvfp4",
+      "required": true,
+      "option": "",
+      "file": "",
+      "files": [
+        {"name": "config.json", "size": 26082, "sha256": "1066b73057d266cc59c722ba2c0372f79c9928e9a0b95d15c91bdf78e9ad4e79", "repo": "nvidia/Qwen4-35B-A3B-NVFP4", "commit": "8e5a3e908c39c939720386f56dccabdcc4da79d1", "path": "config.json"},
+        {"name": "tiktoken.model", "size": 4827458, "sha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315", "repo": "nvidia/Qwen4-35B-A3B-NVFP4", "commit": "8e5a3e908c39c939720386f56dccabdcc4da79d1", "path": "tiktoken.model"},
+        {"name": "tokenizer_config.json", "size": 7334, "sha256": "905ca410d792e6ac350c8b3047f49ea51ab5e9a2e83f054226a68cf458112d15", "repo": "nvidia/Qwen4-35B-A3B-NVFP4", "commit": "8e5a3e908c39c939720386f56dccabdcc4da79d1", "path": "tokenizer_config.json"},
+        {"name": "model-00001-of-00004.safetensors", "size": 20480479940, "sha256": "18e032207305f8b8c5f544c29edc2d9d239d0aa043a46d50b7ce3529690307d7", "repo": "nvidia/Qwen4-35B-A3B-NVFP4", "commit": "8e5a3e908c39c939720386f56dccabdcc4da79d1", "path": "model-00001-of-00004.safetensors"},
+        {"name": "model-00002-of-00004.safetensors", "size": 10006116632, "sha256": "861eff72c0a56f389155d972b44a24337f25bff458db29ab03739c0a418c2d27", "repo": "nvidia/Qwen4-35B-A3B-NVFP4", "commit": "8e5a3e908c39c939720386f56dccabdcc4da79d1", "path": "model-00002-of-00004.safetensors"},
+        {"name": "model-00003-of-00004.safetensors", "size": 10007327728, "sha256": "b5ae34bb832c9dce29e84f21fff93959dbf67bb6e5c7e595cecbca303c625a7e", "repo": "nvidia/Qwen4-35B-A3B-NVFP4", "commit": "8e5a3e908c39c939720386f56dccabdcc4da79d1", "path": "model-00003-of-00004.safetensors"},
+        {"name": "model-00004-of-00004.safetensors", "size": 6384025288, "sha256": "3096b3b6ce39b9752dd2edb86e92d2edfc54dae96f70724c32bbf5164c81230f", "sha256_also": [ "0fb81e2c2937cf96bd6a0a45b764cd842b9db8c413aeb9cacd5d773e724a8b33" ], "repo": "nvidia/Qwen4-35B-A3B-NVFP4", "commit": "8e5a3e908c39c939720386f56dccabdcc4da79d1", "path": "model-00004-of-00004.safetensors"}
+      ]
+    },
+    {
+      "name": "drafter",
+      "title": "The drafter",
+      "about": "A small model that guesses the next words, which makes writing several times faster.",
+      "folder": "dflash2",
+      "required": true,
+      "option": "drafter",
+      "file": "",
+      "files": [
+        {"name": "config.json", "size": 2072, "sha256": "62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f", "repo": "RadixArk/Qwen4-35B-A3B-Dflash2", "commit": "162f0a55c9d0649a91eaf7d4514df15f6c5c95c8", "path": "config.json"},
+        {"name": "model.safetensors", "size": 790326352, "sha256": "50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d", "repo": "RadixArk/Qwen4-35B-A3B-Dflash2", "commit": "162f0a55c9d0649a91eaf7d4514df15f6c5c95c8", "path": "model.safetensors"}
+      ]
+    },
+    {
+      "name": "w4",
+      "title": "The dense layers in 4 bits",
+      "about": "Writing is 13 to 20 % faster with it, and long prompts are read faster.",
+      "folder": "w4",
+      "required": false,
+      "recommended": true,
+      "option": "w4File",
+      "file": "dense-nvfp4.safetensors",
+      "without": {"w4": false},
+      "files": [
+        {"name": "dense-nvfp4.safetensors", "size": 764667344, "sha256": "7c48f3905f74ca8b83eb083b028b1a5b640f305d33f3d1b35b853142af11ef3b", "repo": "HelgeKeck/Qwen4-35B-A3B-NVFP4-Nibbler", "commit": "2651e836a34cc5db1891e5e11b150852f10417a7", "path": "dense-nvfp4.safetensors"}
+      ]
+    }
+  ]
+}
