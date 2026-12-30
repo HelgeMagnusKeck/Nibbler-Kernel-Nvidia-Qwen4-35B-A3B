@@ -247,6 +247,7 @@ Result<std::unique_ptr<Prompt>> QwenFront::plain(std::vector<int32_t> tokens) co
     auto p = std::make_unique<QwenPrompt>();
     p->tokens = std::move(tokens);
     p->ids = p->tokens;
+    add_drafts({}, *p);
     return p;
 }
 

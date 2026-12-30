@@ -221,6 +221,8 @@ void prompts(const QwenFront& f) {
     check(edit && !of(edit).prediction.empty(), "the client's prediction is kept for the drafts");
     const auto numbered = f.chat(R"({"messages":[{"role":"user","content":"1\tint a;\n2\tint b;\n3\tint c;\nMake a diff."}]})", {});
     check(numbered && !of(numbered).unnumbered.empty() && !of(numbered).views.empty(), "so are other forms of the prompt");
+    const auto listing = f.prompt("1\tint a;\n2\tint b;\n3\tint c;\n", false);
+    check(listing && !of(listing).unnumbered.empty(), "also of a prompt that is no chat");
 
     check(!f.chat("{", {}) && !f.chat(R"({"messages":[{"role":"nobody","content":"x"}]})", {}), "broken requests are refused");
     const auto picture = f.chat(R"({"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:,"}}]}]})", {});
@@ -315,6 +317,37 @@ void cache_trace(const QwenFront& f) {
     check(!bad && has(bad.error().message, "cache-trace"), "a file that cannot be written is an error");
 }
 
+// What becomes of a call to a function the request does not offer
+void strange_calls(const QwenFront& f, const std::string& model) {
+    constexpr std::string_view kStrange = "<tool_call>\n<function=terminal>\n</function>\n</tool_call>";
+    constexpr std::string_view kThought = "<tool_call>\n<function=I should list the folder first>\n</function>\n</tool_call>";
+    Options as_text(qwen4::options());
+    check(as_text.set("unknown-calls-as-text", "on").has_value(), "the option for calls as text");
+    const auto texts = QwenFront::open({.folder = model, .options = &as_text}, 1048576);
+    if (!texts) return check(false, texts.error().message);
+    const auto reply = [&](const QwenFront& front, std::string_view more, std::string_view written) {
+        const auto p = front.chat(R"({"messages":[{"role":"user","content":"List the folder."}],"reasoning_effort":"off")" +
+                                  (more.empty() ? std::string() : "," + std::string(more)) + "}", {});
+        if (p) return read(front, **p, written, true);
+        check(false, p.error().message);
+        return Text{};
+    };
+    const auto is_call = [](const Text& t) { return t.calls == "terminal({})" && t.content.empty(); };
+    const auto is_text = [](const Text& t, std::string_view s) { return t.calls.empty() && t.content == s; };
+    check(is_call(reply(f, kTools, kStrange)), "a call to a function that is not offered is a call");
+    check(is_text(reply(**texts, kTools, kStrange), kStrange), "with unknown-calls-as-text it is text");
+    check(is_text(reply(f, {}, kStrange), kStrange), "without tools it is text");
+    check(is_text(reply(f, R"("tool_choice":"none",)" + std::string(kTools), kStrange), kStrange), "with tool_choice none too");
+    check(is_text(reply(f, kTools, kThought), kThought), "what is no function name is text");
+    // a call inside the thinking of a request that forces its call
+    const auto p = f.chat(R"({"messages":[{"role":"user","content":"x"}],"tool_choice":{"type":"function","function":{"name":"read_file"}},)" +
+                          std::string(kTools) + "}", {});
+    if (!p) return check(false, p.error().message);
+    const Text t = read(f, **p, "<tool_call>\n<function=list_files>\n</function>\n</tool_call> no.</think>\n\n<tool_call>\n<function=read_file>\n"
+                                "<parameter=path>\na\n</parameter>\n</function>\n</tool_call>", true);
+    check(t.calls == R"(read_file({"path":"a"}))" && has(t.reasoning, "<function=list_files>"), "a call in the thinking of a forced one is thinking: " + t.calls);
+}
+
 }  // namespace
 
 int main() {
@@ -326,7 +359,7 @@ int main() {
     const auto front = QwenFront::open({.folder = model, .options = &options}, 1048576);
     check(front.has_value(), "the front opens");
     logging();
-    if (front) prompts(**front), cache_trace(**front);
+    if (front) prompts(**front), cache_trace(**front), strange_calls(**front, model);
     else std::printf("%s\n", front.error().message.c_str());
     std::printf("kernel_tests: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
