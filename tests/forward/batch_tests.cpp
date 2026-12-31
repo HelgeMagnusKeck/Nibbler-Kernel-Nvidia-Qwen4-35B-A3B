@@ -12,8 +12,8 @@
 //       same tokens, state and cached count as in the first pass (prefixes written by the K8 prompt chunks and reused:
 //       deterministic); in pass 1 every request with nothing to resume (the turns 1) equals the fresh read without the
 //       cache (the cache's snapshot points must not change the form of any row). The fork's branches both resume the
-//       system prompt agent/01 left in the cache. Run it with QWEN4_PROMPT_K8_MIN=0: by default these short reads run
-//       NVFP4 chunks, the windows' bits, and K8 is not exercised.
+//       system prompt agent/01 left in the cache. With QWEN4_PROMPT_K8_MIN=4096 these short reads run NVFP4 chunks, the
+//       windows' bits, and K8 is not exercised.
 //   qwen4_forward_tests cache speed
 //       time to the first token of turn 2 of a long conversation (chat/14, 11,761 tokens) with and without the cache.
 //   qwen4_forward_tests parallel [identity]
@@ -360,7 +360,7 @@ int run_cache_identity(bool k8) {
     // fork: two conversations from one system prompt (agent/01's two system turns), different user messages. Both
     // resume the system prompt: agent/01's turns above left a snapshot at its end, and a full pool evicts chat/03's
     // branched older versions before the agent conversations, so it is still there. Branch 1 is therefore no read from
-    // nothing: with K8 for short reads (QWEN4_PROMPT_K8_MIN=0) its 22-token rest goes through windows where a fresh
+    // nothing: with K8 for short reads (the default) its 22-token rest goes through windows where a fresh
     // read takes all 295 tokens through K8 chunks (one form per request, from its prompt and cached prefix), other bits
     // by design; it is checked against pass 1 like the later turns.
     {

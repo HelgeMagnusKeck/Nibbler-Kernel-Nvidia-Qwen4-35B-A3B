@@ -374,8 +374,8 @@ struct Settings {
                                     // bytes: faster writing at long context, same tokens; 1 on, 0 off, -1: on (off
                                     // with tables_gpu)
     int32_t prompt_k8_min = -1;     // prompts of this many tokens and more read on the 8-bit path (CoreOptions::
-                                    // prompt_k8_min; 0: every prompt): lower reads short prompts faster, writing speed
-                                    // about the same; -1: 4,096
+                                    // prompt_k8_min; 0: every prompt): higher reads short prompts in the replies' own
+                                    // form, slower; -1: 0
     int32_t snapshots = -1;         // the snapshot pool's entries (CoreOptions::snapshots): resume points of the
                                     // conversation cache, 74.4 MiB of pinned RAM each; 0 none; -1: auto (memplan.h
                                     // kSnapAuto*)

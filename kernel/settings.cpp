@@ -53,9 +53,10 @@ constexpr Option kOptions[] = {
 
     Option{"prompt-chunk", "promptChunk", "tokens of a prompt read in one go (8192); 16384 needs 1.2 GB more", kInt}
         .titled("Tokens read in one go"),
-    Option{"prompt-k8-min", "promptK8Min", "prompts from this length on are read in 8 bits (4096)", kInt}
+    Option{"prompt-k8-min", "promptK8Min", "prompts from this length on are read in 8 bits (0: all); 4096 reads shorter "
+           "ones in the form replies are written in, at about half the speed", kInt}
         .titled("Shortest prompt read in 8 bits"),
-    Option{"joint-k8", "jointK8", "those prompts are read together when they are short (on where prompt-k8-min is below 2048; "
+    Option{"joint-k8", "jointK8", "those prompts are read together when they are short (on unless prompt-k8-min is above 2047; "
            "off with tables-gpu)", kFlag, {}, {}, true}
         .titled("Short prompts in 8 bits read together"),
     Option{"prompt-kvshare", "promptKvshare", "long prompts: neighbouring tokens load their attention cells together (on)",

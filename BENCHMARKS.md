@@ -136,7 +136,7 @@ Prefill: reading a prompt of source code     (█ = 250 tok/s)
 
 - **Mean of the 10 reads: 13,687.** Fastest within a read: 16,126.
 - **Against the others:** 1.7 to 2.0 times as fast as Basalt, 5.6 to 6.6 times as fast as this llama.cpp.
-- **The 4K figure needs `prompt-k8-min` 0.** With the default, 4096, a prompt this short is read in the slower form, at
+- **The 4K figure needs `prompt-k8-min` 0,** the default. With 4096 a prompt this short is read in the slower form, at
   about half the speed: 6,420 instead of 13,377 on
   [another RTX Spark N1X computer](https://github.com/HelgeMagnusKeck/Nibbler/issues/54). The setting changes replies a
   little.

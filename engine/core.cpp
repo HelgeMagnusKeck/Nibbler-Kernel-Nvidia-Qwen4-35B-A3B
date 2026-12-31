@@ -4356,8 +4356,7 @@ Result<void> Core::Impl::record_chunk(int rows, int l0, int l1, bool score, bool
             else Lc.mz_round = mz;   // the same bits from the f32 rows
             // prompt_gdnc: the chunked (WY) form on tensor cores, same Layer, same outputs, other arithmetic; only in
             // the K8 chunks (pk8: reads of prompt_k8_min tokens and more, score mode with QWEN4_SCORE_FORM=prompt),
-            // so short reads keep the windows' bits: a short read in another form changes the text written after it,
-            // and the drafter kept 4.5 % fewer tokens per round in a test (prompt_k8_min)
+            // so reads below prompt_k8_min keep the windows' bits
             if (gdnc && pk8) FP4_CUDA(gdn::chunk_wy(Lc, s));
             else FP4_CUDA(gdn::chunk(Lc, s));   // r as bf16 rows into cx16 (out16)
             // the scan's words: one per (slot, value head); a joint chunk's finished slots hold kRowsDone, so the
