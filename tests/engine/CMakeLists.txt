@@ -122,6 +122,12 @@ target_compile_definitions(qwen4_engine_kvvmm_tests PRIVATE FP4_REPO_DIR="${QWEN
 add_executable(qwen4_engine_kvroom_tests kvroom_tests.cpp ../forward/common.h)
 target_link_libraries(qwen4_engine_kvroom_tests PRIVATE qwen4_engine nib_json qwen4_text)
 target_compile_definitions(qwen4_engine_kvroom_tests PRIVATE FP4_REPO_DIR="${QWEN4_DIR}")
+# engine_ahead_tests: reading ahead - after a reply with thinking the next turn of a client that drops the thinking finds
+# the answer in the cache, with every prompt in the fast form and with short ones in the exact one; pieces of 256 tokens
+# leave the state of one long read. Loads the model twice.
+add_executable(qwen4_engine_ahead_tests ahead_tests.cpp ../forward/common.h)
+target_link_libraries(qwen4_engine_ahead_tests PRIVATE qwen4_engine nib_json qwen4_text)
+target_compile_definitions(qwen4_engine_ahead_tests PRIVATE FP4_REPO_DIR="${QWEN4_DIR}")
 # engine_repeat_tests: exact repeats - on a Core in the server's form, a prompt sent again resumes from the entry its
 # first read left at its end (P - 1 tokens cached) with that read's tokens and state, greedy and sampled with a seed,
 # and the no-cache read's; with such entries off it reads the rest again. Prints the time to the first token of a

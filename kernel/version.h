@@ -5,7 +5,7 @@
 
 namespace qwen4 {
 
-inline constexpr std::string_view kVersion = "1.0.1";
+inline constexpr std::string_view kVersion = "1.0.2";
 #ifdef QWEN4_COMMIT
 inline constexpr std::string_view kCommit = QWEN4_COMMIT;   // CMakeLists.txt asks git
 #else

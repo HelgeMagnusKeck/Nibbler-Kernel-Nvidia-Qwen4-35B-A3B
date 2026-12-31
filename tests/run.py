@@ -31,18 +31,22 @@ CPU = {
 }
 if os.name != "nt":
     CPU["sha256"] = ["engine_sha256_tests"]
+EXACT = "QWEN4_PROMPT_K8_MIN=4096"   # short prompts in the exact form, by default they are in the fast one
 GPU = {
     "golden": ["forward_tests", "golden"],
     "parallel-identity": ["forward_tests", "parallel", "identity"],
+    "parallel-identity-exact": [EXACT, "forward_tests", "parallel", "identity"],
     "parallel-order": ["forward_tests", "parallel", "order"],
     "parallel-together": ["forward_tests", "parallel", "together"],
     "drafted-code": ["forward_tests", "drafted", "code"],
     "cache-identity": ["forward_tests", "cache", "identity"],
+    "cache-identity-exact": [EXACT, "forward_tests", "cache", "identity"],
     "window-short": ["forward_tests", "window", "short"],
     "wide-single": ["engine_wide_tests", "single"],
     "predict": ["engine_predict_tests"],
     "hostcache": ["engine_hostcache_tests", "identity"],
     "kvroom": ["engine_kvroom_tests"],
+    "ahead": ["engine_ahead_tests"],
     "spec-block": ["spec_tests", "block"],
     "vision-tower": ["vision_tower"],
     "pictures": ["pictures_identity"],
@@ -73,10 +77,13 @@ via = [s.strip('"') for s in shlex.split(a.via, posix=os.name != "nt")] if a.kin
 
 
 def begin(name):
-    program, *rest = tests[name]
+    words = tests[name]
+    env = dict(w.split("=", 1) for w in words if w.startswith("QWEN4_"))
+    program, *rest = [w for w in words if not w.startswith("QWEN4_")]
     log = open(logs / f"{name}.log", "w+", encoding="utf-8", errors="replace")
     command = [*via, a.bin / f"qwen4_{program}{EXE}", *rest]
-    return subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, cwd=HERE.parent), log, time.time()
+    return subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, cwd=HERE.parent,
+                            env={**os.environ, **env}), log, time.time()
 
 
 def end(name, process, log, started):

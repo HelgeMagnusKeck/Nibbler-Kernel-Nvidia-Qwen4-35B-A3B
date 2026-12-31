@@ -74,9 +74,10 @@ inline constexpr int kPartLayersMax = 10;
 // ~64K positions one layer of 16,384 rows is estimated to take as long as 4 layers of 4,096 rows. QWEN4_PART_FAR
 // overrides it (0: never fall back).
 inline constexpr int kPartFarPos = 65536;
-// prompt_k8: reads (a request's uncached rest) shorter than this run NVFP4 chunks (CoreOptions::prompt_k8_min). From
-// 4,096 tokens on K8 saves 5-8 % of a read; a shorter read loses at most ~10 ms.
-inline constexpr int kPromptK8MinDefault = 4096;
+// prompt_k8: reads (a request's uncached rest) shorter than this run NVFP4 chunks (CoreOptions::prompt_k8_min). None by
+// default: K8 reads 4,000 tokens in half the time and 1,000 in two thirds, and the text written after them costs no more
+// rounds (15 replies, 4,096 / 0 / 0 / 4,096: 435 / 441 / 440 / 439 tok/s, 65.1 / 66.3 / 65.6 / 65.1 % of the drafts kept).
+inline constexpr int kPromptK8MinDefault = 0;
 inline constexpr int kPartChunk = 4096;
 // Rows of a joint chunk in the K8 form: from about 2,400 rows on a chunk reads at its full speed, and every read in it
 // waits for all of its rows.
@@ -201,7 +202,7 @@ struct CoreOptions {
                                     // 0 off (chunks and windows bit-identical), -1: on unless QWEN4_PROMPT_K8=0. NOT
                                     // bit-identical between prompt chunks and windows (on purpose)
     int prompt_k8_min = -1;         // with prompt_k8: a read of fewer tokens than this runs its chunks NVFP4 (the
-                                    // windows' bits, as without prompt_k8); K8 pays only on long reads. -1:
+                                    // windows' bits, as without prompt_k8); -1:
                                     // QWEN4_PROMPT_K8_MIN, else kPromptK8MinDefault; 0: K8 for every read
     int joint_k8 = -1;              // with prompt_k8 and several slots: reads in the K8 form share chunks too
                                     // (Core::prompt_joint_start), up to kJointK8Rows rows each. Every row has the bits

@@ -27,6 +27,8 @@ constexpr int32_t kToolCallEnd = 248059;   // </tool_call>
 constexpr int32_t kNewline = 198;          // "\n", after <|im_end|> in the chat format
 // Read ahead: tokens per piece (one chunk in the 256-row bucket, whose parts are 10 layers)
 constexpr int kAheadPiece = 256;
+// ... and the most tokens of one in the fast form, where prompt_k8_min sets no limit: a longer answer is left to the request
+constexpr int kAheadMost = 4096;
 constexpr int kMinDraftRows = 3;       // rows left for drafts below which a round runs no drafter block
 // snap_stride: the fork point is taken only this far past the restart point (a cut costs a ring commit and a snapshot
 // entry; a shorter rest is cheap to read again)
@@ -1179,11 +1181,10 @@ bool Batch::ahead_step(std::string* error) {
         const int n = len - (m.conv >= 0 ? m.pos : 0);
         // The reply's conversation, resumed at its last turn header (a few tokens before its prompt's end): an earlier
         // point means it was evicted or thinned, and the read would be long and likely for nothing. Only free pages
-        // and a free snapshot entry: a read ahead never makes a request's conversation go. With prompt_k8 a read of
-        // prompt_k8_min tokens or more would run on K8 (a request's rule, start_read) in chunks whose parts are too
-        // long to wait for: such a reply is left as it is.
+        // and a free snapshot entry: a read ahead never makes a request's conversation go. The form is a request's
+        // (start_read): K8 from prompt_k8_min tokens on.
         const int pages = (len + 255) / 256 - (m.conv >= 0 ? m.pos / 256 : 0);
-        if (m.conv < 0 || m.pos < a.prompt - 8 || n < cfg_.read_ahead_min || (core_.prompt_k8() && n >= core_.prompt_k8_min()) ||
+        if (m.conv < 0 || m.pos < a.prompt - 8 || n < cfg_.read_ahead_min || (core_.prompt_k8() && n >= std::max(core_.prompt_k8_min(), kAheadMost)) ||
             pages > core_.kv_free_pages() || !cache_->entry_free()) {
             ahead_.pop_front();
             return true;
@@ -1198,16 +1199,17 @@ bool Batch::ahead_step(std::string* error) {
             return false;
         }
         ahead_slot_ = slot, ahead_conv_ = c, ahead_pos_ = m.pos;
+        ahead_w4_ = core_.prompt_k8() && n < core_.prompt_k8_min();
         ahead_start_ = Clock::now();
         return true;   // the caller looks for requests before the first part runs
     }
     // In pieces of kAheadPiece tokens: the parts of a small chunk are short (a request that comes waits for the one in
-    // flight), and the 4-bit chunks give the same bits however a read is cut. On the windows' bits, as a request's rest
-    // under prompt_k8_min.
+    // flight). The bits are those of one long read: the 4-bit chunks' in any case, and K8's because they depend on the
+    // cuts modulo 16 only.
     if (core_.prompt_slot() != ahead_slot_) {
         const int b = std::min(len, ahead_pos_ + kAheadPiece);
         if (!core_.prompt_start(ahead_slot_, ids.subspan(static_cast<size_t>(ahead_pos_), static_cast<size_t>(b - ahead_pos_)),
-                                &err, core_.prompt_k8() ? 1 : 0)) {
+                                &err, ahead_w4_ ? 1 : 0)) {
             log_warning("reading ahead: {}", err);
             cache_->drop(ahead_conv_);
             const int slot = ahead_slot_;

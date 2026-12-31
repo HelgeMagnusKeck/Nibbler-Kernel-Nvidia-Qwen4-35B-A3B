@@ -6,6 +6,9 @@
 // too and equals its own cold read; the prompt less its last id does not resume there. With repeats off
 // (BatchConfig::repeat 0) a repeat resumes at the end of the last turn and reads the rest again. Prints the time to the
 // first token of every repeat, on and off. Loads the model (NIBBLER_MODELS set).
+// A read in the fast form (prompt_k8_min tokens and more, by default every one) has the bits of a read cut at the same
+// places only, and the cache cuts at the end of a system prompt that is worth an entry: such a read is not
+// compared with the one without the cache. QWEN4_PROMPT_K8_MIN=4096 checks the short prompts in the exact form, without exception.
 //
 //   qwen4_engine_repeat_tests [quick]  quick: the short prompt only
 #include <algorithm>
@@ -148,7 +151,11 @@ int main(int argc, char** argv) {
             const std::vector<int32_t>& p = prompts[k];
             const int P = static_cast<int>(p.size());
             const std::string salt = std::format("repeat-{}-{}", pass, k);   // no prompt resumes another's conversation
-            std::printf("%s (%d tokens%s):\n", names[k].c_str(), P, P >= 4096 ? ", the 8-bit prompt path" : "");
+            std::printf("%s (%d tokens%s):\n", names[k].c_str(), P, P >= core->prompt_k8_min() ? ", the fast form" : "");
+            const bool exact = P < core->prompt_k8_min();
+            // the cache cuts this read where its system prompt ends
+            const auto system = std::find(p.begin(), p.end(), engine::kEndOfTurn) - p.begin() + 1;
+            const bool cut = !exact && system >= engine::BatchConfig{}.snapshot_root_min && system < P;
             const Out cold = run(*core, nullptr, p, gen(false), {}, repeat);
             const Out first = run(*core, cache.get(), p, gen(false), salt, repeat);
             if (!cold.ok || !first.ok) return 1;
@@ -163,8 +170,9 @@ int main(int argc, char** argv) {
                         first.tokens.size(), first.done.ttft_ms, first.done.cached, first.tokens == cold.tokens ? "equal" : "DIFFER",
                         first.fp == cold.fp ? "equal" : "DIFFERS");
             ck.expect(first.done.cached == 0, "%s: the first read found %d tokens cached", names[k].c_str(), first.done.cached);
-            ck.expect(first.tokens == cold.tokens && first.fp == cold.fp, "%s: the first read with the cache differs from the "
-                      "read without it", names[k].c_str());
+            if (!cut)
+                ck.expect(first.tokens == cold.tokens && first.fp == cold.fp, "%s: the first read with the cache differs from "
+                          "the read without it", names[k].c_str());
             for (int rep = 0; rep < 2; ++rep) {
                 const Out r = run(*core, cache.get(), p, gen(false), salt, repeat);
                 if (!r.ok) return 1;
@@ -184,7 +192,7 @@ int main(int argc, char** argv) {
                     // read only below prompt_k8_min)
                     ck.expect(r.done.cached > 0 && r.done.cached < P - 1, "%s: repeats off, read %d cached %d (0 < c < %d)",
                               names[k].c_str(), rep + 1, r.done.cached, P - 1);
-                    if (P < 4096) ck.expect(tok, "%s: repeats off, read %d: other tokens", names[k].c_str(), rep + 1);
+                    if (exact) ck.expect(tok, "%s: repeats off, read %d: other tokens", names[k].c_str(), rep + 1);
                 }
             }
             if (!repeat) continue;
@@ -197,7 +205,7 @@ int main(int argc, char** argv) {
                 std::printf("  repeat %d, sampled   %2zu tokens, ttft %6.1f ms, cached %d; tokens %s (sampled cold read)\n", rep + 1,
                             r.tokens.size(), r.done.ttft_ms, r.done.cached, r.tokens == sc.tokens ? "equal" : "DIFFER");
                 ck.expect(r.done.cached == P - 1, "%s: sampled repeat cached %d", names[k].c_str(), r.done.cached);
-                ck.expect(r.tokens == sc.tokens, "%s: sampled repeat %d: other tokens than the cold read", names[k].c_str(), rep + 1);
+                if (!cut) ck.expect(r.tokens == sc.tokens, "%s: sampled repeat %d: other tokens than the cold read", names[k].c_str(), rep + 1);
             }
             if (k != 0) continue;
             // the last id changed: the same P - 1 tokens, so it resumes from the end entry; equal to its own cold read
@@ -218,7 +226,8 @@ int main(int argc, char** argv) {
             std::printf("  last id dropped     %2zu tokens, cached %d; tokens %s, state %s (its cold read)\n", sr.tokens.size(),
                         sr.done.cached, sr.tokens == sc2.tokens ? "equal" : "DIFFER", sr.fp == sc2.fp ? "equal" : "DIFFERS");
             ck.expect(sr.done.cached < P - 2, "last id dropped: cached %d, expected below %d", sr.done.cached, P - 2);
-            ck.expect(sr.tokens == sc2.tokens && sr.fp == sc2.fp, "last id dropped: other tokens or state than its cold read");
+            // it resumes at the end of the last turn: a cut the cold read has not
+            if (exact) ck.expect(sr.tokens == sc2.tokens && sr.fp == sc2.fp, "last id dropped: other tokens or state than its cold read");
             // a second turn that asks for a 64-token reply again, its first 16 tokens already written: the lookup drafts
             // the rest in the first round (a match of 16+ tokens), a window of more rows than the DFlash ring's 17 spare
             // cells, so the ring is copied before that round
