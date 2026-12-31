@@ -96,8 +96,8 @@ Distance from the original model, lower is closer     (█ = 0.002)
   at 88.8 and 95.7 %.
 - **Most of the distance is the 4-bit model itself.** In the formats NVIDIA published it is 0.0504 in prose and 0.0197 in
   code.
-- **This is for text the model writes.** Prompts of 4,096 tokens and more are read in faster formats, which were tested
-  against the published 4-bit model instead.
+- **This is for text the model writes.** Prompts are read in faster formats, which were tested against the
+  published 4-bit model instead.
 - **Drafts do not change what the model writes.** Without a temperature the reply is the same as without them, with one
   it is drawn from the same probabilities. A seed does not promise the same text, though.
 - **Options marked `[changes replies]`** in `--help` give up some of this for speed or memory. `ultra` is one, and off.

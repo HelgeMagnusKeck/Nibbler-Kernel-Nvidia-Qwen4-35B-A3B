@@ -228,6 +228,7 @@ private:
     };
     std::deque<Ahead> ahead_;
     int ahead_slot_ = -1, ahead_conv_ = -1;
+    bool ahead_w4_ = false;                           // its chunks run NVFP4 (Running::w4)
     int ahead_pos_ = 0;                               // the next position the read in flight starts a piece at
     std::chrono::steady_clock::time_point ahead_start_;
     double ahead_ms_ = 0, ahead_part_max_ms_ = 0;     // ahead_ms(), ahead_part_max_ms()
